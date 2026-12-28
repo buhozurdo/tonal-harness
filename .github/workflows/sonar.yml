@@ -32,7 +32,7 @@ jobs:
           pip install --only-binary :all: coverage==7.6.12 iniconfig==2.0.0 packaging==24.2 pluggy==1.5.0 pytest==8.3.4 pytest-cov==6.0.0
 
       - name: Run tests with coverage
-        run: python -m pytest tests/ --cov=tonal-harness --cov-branch --cov-report=xml
+        run: python -m pytest tests/ --cov=tonal_harness --cov-branch --cov-report=xml
 
       - name: Cache SonarQube packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4.3.0
