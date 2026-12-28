@@ -6,7 +6,7 @@
 
 *Same inputs. Same environment. Exactly the same result. Every time.*
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/buhozurdo/tonal) [![Python](https://img.shields.io/badge/python-3.12%2B-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![Deterministic](https://img.shields.io/badge/reproducibility-bit--for--bit-success.svg)](#-strict-determinism-bit-for-bit) [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#-contributing)
+[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/buhozurdo/tonal-harness) [![Python](https://img.shields.io/badge/python-3.12%2B-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![Deterministic](https://img.shields.io/badge/reproducibility-bit--for--bit-success.svg)](#-strict-determinism-bit-for-bit) [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#-contributing)
 
 [Quick Start](#-quick-start) • [Problems It Solves](#-problems-it-solves) • [Goals](#-goals) • [Ecosystem Plugins](#-modular-architecture-búho-zurdo-ecosystem) • [Contributing](#-contributing)
 
@@ -47,7 +47,7 @@ As teams grow, friction between development, infrastructure, and data becomes co
 
 | Role | What Tonal Provides | What It Helps Avoid |
 | :--- | :--- | :--- |
-| **👨‍💻 Devs** | Local runs in seconds (`harness run --local`), fast feedback, and ready-to-use isolated environments. | Configuring Kubernetes or struggling with broken local environments. |
+| **👨‍💻 Devs** | Local runs in seconds (`tonal run --local`), fast feedback, and ready-to-use isolated environments. | Configuring Kubernetes or struggling with broken local environments. |
 | **⚙️ DevOps** | Golden paths, secure secret injection, idempotency, and centralized policies as code. | Shadow IT, unauditable scripts, and “ClickOps.” |
 | **📊 DataOps** | Data contract and quality validation, backfill support, and deterministic RAG/AI evaluation. | Treating data pipelines like stateless microservices or leaking sensitive data. |
 
@@ -78,19 +78,19 @@ Keep your environment lightweight: install only the *Core*, or enable the Búho 
 
 ```bash
 # Base installation (Core + CLI)
-pip install tonal
+pip install tonal-harness
 
 # Add the declarative policy and quality-gate engine
-pip install "tonal[rules]"
+pip install "tonal-harness[rules]"
 
 # Add deterministic evaluation for RAG/LLM pipelines
-pip install "tonal[rag]"
+pip install "tonal-harness[rag]"
 
 # Add security, contract, and observability plugins
-pip install "tonal[security,contracts,audit]"
+pip install "tonal-harness[security,contracts,audit]"
 
 # Full suite (Devs + DevOps + DataOps + AI)
-pip install "tonal[all]"
+pip install "tonal-harness[all]"
 ```
 
 ### Plugins and Integrations
@@ -175,16 +175,16 @@ logging:
 
 ```bash
 # Full local workflow with strict determinism
-harness run --local --deterministic
+tonal run --local --deterministic
 
 # Run with a frozen clock (ideal for DataOps backfills)
-harness run --stage rag-eval --as-of 2026-12-15T00:00:00Z
+tonal run --stage rag-eval --as-of 2026-12-15T00:00:00Z
 
 # Run a single stage (fast feedback for Devs)
-harness run --stage test-unit
+tonal run --stage test-unit
 
 # Validate policies, lockfiles, and contracts without deploying (dry run)
-harness validate
+tonal validate
 ```
 
 ---
