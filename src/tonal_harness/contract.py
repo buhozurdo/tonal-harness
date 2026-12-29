@@ -54,6 +54,11 @@ def _is_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def _is_choice(value: Any, allowed: frozenset[str]) -> bool:
+    """Return True when ``value`` is a string in ``allowed``; unhashable values are not choices."""
+    return isinstance(value, str) and value in allowed
+
+
 def _check_unknown(section: dict[str, Any], allowed: frozenset[str], path: str) -> list[str]:
     return [f"{path}: unknown key {key!r}" for key in section if key not in allowed]
 
@@ -81,7 +86,7 @@ def _validate_determinism(section: Any) -> list[str]:
         errors.append("determinism.seed: must be an integer")
     if "timezone" in section and section["timezone"] != "UTC":
         errors.append("determinism.timezone: must be \"UTC\"")
-    if "network" in section and section["network"] not in NETWORK_MODES:
+    if "network" in section and not _is_choice(section["network"], NETWORK_MODES):
         errors.append(f"determinism.network: must be one of {sorted(NETWORK_MODES)}")
     if "as_of" in section:
         errors.extend(_check_iso_timestamp(section["as_of"], "determinism.as_of"))
@@ -92,7 +97,7 @@ def _validate_environment(section: Any) -> list[str]:
     if not isinstance(section, dict):
         return ["environment: must be a mapping"]
     errors = _check_unknown(section, ENVIRONMENT_KEYS, "environment")
-    if "runner" in section and section["runner"] not in RUNNERS:
+    if "runner" in section and not _is_choice(section["runner"], RUNNERS):
         errors.append(f"environment.runner: must be one of {sorted(RUNNERS)}")
     if "hermetic" in section and not isinstance(section["hermetic"], bool):
         errors.append("environment.hermetic: must be true or false")
@@ -102,7 +107,7 @@ def _validate_environment(section: Any) -> list[str]:
             errors.append("environment.secrets: must be a mapping")
         else:
             errors.extend(_check_unknown(secrets, frozenset({"provider"}), "environment.secrets"))
-            if "provider" in secrets and secrets["provider"] not in SECRET_PROVIDERS:
+            if "provider" in secrets and not _is_choice(secrets["provider"], SECRET_PROVIDERS):
                 errors.append(
                     f"environment.secrets.provider: must be one of {sorted(SECRET_PROVIDERS)}"
                 )
@@ -203,6 +208,8 @@ def load_contract(path: str | Path) -> dict[str, Any]:
         text = contract_path.read_text(encoding="utf-8")
     except FileNotFoundError as exc:
         raise ContractError([f"file not found: {contract_path}"]) from exc
+    except UnicodeDecodeError as exc:
+        raise ContractError([f"{contract_path} must be UTF-8 encoded: {exc.reason}"]) from exc
     except OSError as exc:
         raise ContractError([f"cannot read {contract_path}: {exc.strerror}"]) from exc
 
