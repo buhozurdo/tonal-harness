@@ -10,7 +10,9 @@ The ``rule-engine-mini`` plugin reads the metrics file named by its ``metrics``
 config key (default ``metrics.json``, relative to the contract directory) and
 evaluates the stage's ``rules``.
 
-Only the standard library is used.
+Engines: ``builtin`` (default, standard library) or ``package``, which evaluates
+each rule with the optional ``rule-engine-mini`` package (``pip install
+"tonal-harness[rules]"``). Both engines fail a rule whose metric is missing.
 """
 
 from __future__ import annotations
@@ -61,8 +63,28 @@ def _lookup(metrics: Mapping[str, Any], path: str) -> float:
     return float(node)
 
 
-def evaluate_rules(rules: Sequence[str], metrics: Mapping[str, Any]) -> list[str]:
+ENGINE_BUILTIN = "builtin"
+ENGINE_PACKAGE = "package"
+ENGINES = (ENGINE_BUILTIN, ENGINE_PACKAGE)
+
+
+def _package_evaluator() -> Any:
+    try:
+        from rule_engine_mini import RuleEvaluator
+    except ImportError as exc:
+        raise QualityError(
+            "engine 'package' needs rule-engine-mini; install it with pip install \"tonal-harness[rules]\""
+        ) from exc
+    return RuleEvaluator()
+
+
+def evaluate_rules(
+    rules: Sequence[str], metrics: Mapping[str, Any], engine: str = ENGINE_BUILTIN
+) -> list[str]:
     """Return one failure message per rule that does not hold. Empty means the gate passes."""
+    if engine not in ENGINES:
+        raise QualityError(f"engine must be one of {list(ENGINES)}, got {engine!r}")
+    evaluator = _package_evaluator() if engine == ENGINE_PACKAGE else None
     failures: list[str] = []
     for rule in rules:
         path, op, threshold = parse_rule(rule)
@@ -71,7 +93,13 @@ def evaluate_rules(rules: Sequence[str], metrics: Mapping[str, Any]) -> list[str
         except KeyError:
             failures.append(f"{rule}: metric {path!r} is missing")
             continue
-        if not _OPS[op](actual, threshold):
+        if evaluator is None:
+            holds = _OPS[op](actual, threshold)
+        else:
+            # JSON-logic form understood by rule-engine-mini, e.g. {">=": [{"var": "a.b"}, 80]}.
+            node = {op: [{"var": path}, threshold]}
+            holds = bool(evaluator.evaluate(node, metrics))
+        if not holds:
             failures.append(f"{rule}: actual {actual:g}")
     return failures
 
@@ -100,7 +128,10 @@ def rule_engine_mini(config: Mapping[str, Any], contract_dir: Path) -> PluginRes
     if not isinstance(metrics_name, str):
         raise QualityError("rule-engine-mini 'metrics' must be a path string")
     metrics = load_metrics(contract_dir / metrics_name)
-    failures = evaluate_rules(rules, metrics)
+    engine = config.get("engine", ENGINE_BUILTIN)
+    if not isinstance(engine, str):
+        raise QualityError("rule-engine-mini 'engine' must be a string")
+    failures = evaluate_rules(rules, metrics, engine)
     if failures:
         return PluginResult(False, f"{len(failures)} of {len(rules)} rule(s) failed: " + "; ".join(failures))
     return PluginResult(True, f"{len(rules)} rule(s) passed")

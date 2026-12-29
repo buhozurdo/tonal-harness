@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 
 import pytest
 
@@ -126,3 +127,42 @@ def test_quality_gate_stops_a_pipeline(tmp_path) -> None:
     assert report.exit_code == 1
     assert report.stages[0].status == "failed"
     assert "metrics.test_coverage >= 90" in report.stages[0].detail
+
+
+# --- optional rule-engine-mini engine ----------------------------------------
+
+
+def test_package_engine_agrees_with_builtin_engine() -> None:
+    pytest.importorskip("rule_engine_mini")
+    rules = [
+        "metrics.test_coverage >= 80",
+        "metrics.test_coverage >= 90",
+        "metrics.rag.faithfulness >= 0.95",
+        "contracts.breaking_changes == 0",
+        "security.critical_vulns == 0",
+        "security.critical_vulns != 2",
+        "security.critical_vulns > 1",
+        "security.critical_vulns < 1",
+    ]
+    assert evaluate_rules(rules, METRICS, "package") == evaluate_rules(rules, METRICS, "builtin")
+
+
+def test_package_engine_still_fails_missing_metrics() -> None:
+    pytest.importorskip("rule_engine_mini")
+    assert evaluate_rules(["metrics.nope >= 1"], METRICS, "package") == [
+        "metrics.nope >= 1: metric 'metrics.nope' is missing"
+    ]
+
+
+def test_unknown_engine_is_rejected(tmp_path) -> None:
+    with pytest.raises(QualityError, match="engine must be one of"):
+        evaluate_rules(["x >= 1"], {"x": 1}, "magic")
+    _metrics_file(tmp_path)
+    with pytest.raises(QualityError, match="'engine' must be a string"):
+        rule_engine_mini({"rules": ["metrics.test_coverage >= 1"], "engine": 1}, tmp_path)
+
+
+def test_package_engine_reports_missing_package(monkeypatch) -> None:
+    monkeypatch.setitem(sys.modules, "rule_engine_mini", None)
+    with pytest.raises(QualityError, match="needs rule-engine-mini"):
+        evaluate_rules(["metrics.test_coverage >= 1"], METRICS, "package")

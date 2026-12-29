@@ -27,11 +27,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-rules = []
+rules = ["rule-engine-mini>=0.5.0"]
 rag = ["rag-evaluation-framework>=0.1.0"]
 security = []
 contracts = []
-audit = []
+audit = ["tezca>=0.4.0"]
 all = [
     "tonal-harness[rules,rag,security,contracts,audit]",
 ]
