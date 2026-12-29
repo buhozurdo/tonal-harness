@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tonal-harness"
-version = "0.2.0"
+version = "0.2.1"
 description = "A unified, hermetic, fully deterministic execution harness for Devs, DevOps, and DataOps."
 readme = "README.md"
 license = { file = "LICENSE" }

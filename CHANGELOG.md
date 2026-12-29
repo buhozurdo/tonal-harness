@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-29
+
+### Changed
+- `README.md` now describes what 0.2.x implements: the container and local runners, determinism settings, built-in plugins, quality gates, RAG evaluation, audit trail and optional extras. Features that are not implemented (for example `environment.secrets`, `logging.sanitizer` and `environment.hermetic`) are listed under a Roadmap section.
+- The README quick-start contract uses the built-in plugin names (`rag-evaluation`, not `rag-evaluation-framework`) and has been checked against the CLI.
+- The README states that PyYAML is the only runtime dependency. The `tezca` extra is documented as an optional audit backend, and the `security` and `contracts` extras as reserved.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added
