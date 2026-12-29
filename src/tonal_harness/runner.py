@@ -32,6 +32,7 @@ from tonal_harness.determinism import (
     digest_tree,
     run_hash,
 )
+from tonal_harness.plugins import PLUGINS, PluginError, run_plugin
 
 RUNNER_LOCAL = "local"
 RUNNER_CONTAINER = "container"
@@ -82,6 +83,12 @@ def _lockfile_digest(contract_dir: Path) -> str:
         if candidate.is_file():
             return digest_file(candidate)
     return ""
+
+
+def _plugin_names(stage: Mapping[str, Any]) -> list[str]:
+    names = [stage["plugin"]] if isinstance(stage.get("plugin"), str) else []
+    names.extend(stage.get("plugins") or [])
+    return names
 
 
 def _select_stages(contract: Mapping[str, Any], stage_name: str | None) -> list[Mapping[str, Any]]:
@@ -141,6 +148,11 @@ def run_stages(
     env = dict(os.environ if base_env is None else base_env)
     env.update(determinism_env)
 
+    for stage in selected:
+        for name in _plugin_names(stage):
+            if name not in PLUGINS:
+                raise RunError(f"stage {stage['name']!r}: unknown plugin {name!r}")
+
     images: dict[str, str] = {}
     if runner == RUNNER_CONTAINER:
         for stage in selected:
@@ -162,22 +174,41 @@ def run_stages(
     results: list[StageResult] = []
     for stage in selected:
         commands = stage.get("commands") or []
-        if not commands:
-            results.append(StageResult(stage["name"], STATUS_SKIPPED, detail="no commands to run"))
+        plugins = _plugin_names(stage)
+        if not commands and not plugins:
+            results.append(StageResult(stage["name"], STATUS_SKIPPED, detail="nothing to run"))
             continue
+
+        plugin_details: list[str] = []
+        failed = False
+        for name in plugins:
+            try:
+                outcome = run_plugin(name, stage.get("config") or {}, root)
+            except PluginError as exc:
+                raise RunError(f"stage {stage['name']!r}: {exc}") from exc
+            plugin_details.append(f"{name}: {outcome.detail}")
+            if not outcome.passed:
+                failed = True
+                break
+        if failed:
+            results.append(StageResult(stage["name"], STATUS_FAILED, detail="; ".join(plugin_details)))
+            break
+        if not commands:
+            results.append(StageResult(stage["name"], STATUS_PASSED, detail="; ".join(plugin_details)))
+            continue
+
         command_results: list[CommandResult] = []
         status = STATUS_PASSED
         for command in commands:
             argv = shlex.split(command)
             if runner == RUNNER_CONTAINER:
-                isolated = settings.network == "isolated"
                 try:
                     argv = build_docker_command(
                         image=images[stage["name"]],
                         argv=argv,
                         workdir=root,
                         env=determinism_env,
-                        isolated=isolated,
+                        isolated=settings.network == "isolated",
                     )
                 except ContainerError as exc:
                     raise RunError(str(exc)) from exc
@@ -189,7 +220,7 @@ def run_stages(
             if completed.returncode != 0:
                 status = STATUS_FAILED
                 break
-        results.append(StageResult(stage["name"], status, command_results))
+        results.append(StageResult(stage["name"], status, command_results, detail="; ".join(plugin_details)))
         if status == STATUS_FAILED:
             break
 
