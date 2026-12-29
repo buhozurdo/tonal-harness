@@ -143,9 +143,16 @@ def _write_cli_contract(tmp_path) -> str:
     return str(path)
 
 
-def test_cli_run_requires_local(tmp_path, capsys) -> None:
+def test_cli_run_defaults_to_container_and_needs_digest(tmp_path, capsys) -> None:
+    # Without --local the contract's environment.runner (default: container) applies,
+    # and the stages here name no digest-pinned image.
     assert main(["run", "--file", _write_cli_contract(tmp_path)]) == 2
-    assert "pass --local" in capsys.readouterr().err
+    assert "pinned by digest" in capsys.readouterr().err
+
+
+def test_cli_run_local_flag_overrides_container_default(tmp_path, capsys) -> None:
+    assert main(["run", "--local", "--stage", "ok", "--file", _write_cli_contract(tmp_path)]) == 0
+    assert "Runner: local" in capsys.readouterr().out
 
 
 def test_cli_run_stage_passes(tmp_path, capsys) -> None:
