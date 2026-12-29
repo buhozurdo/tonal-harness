@@ -80,3 +80,42 @@ def test_audit_file_does_not_change_run_hash(tmp_path) -> None:
     first = run_stages(contract, tmp_path, deterministic=True, base_env={}).run_hash
     second = run_stages(contract, tmp_path, deterministic=True, base_env={}).run_hash
     assert first == second
+
+
+def test_tezca_backend_records_a_verifiable_event(tmp_path) -> None:
+    pytest.importorskip("tezca")
+    from tezca import Ledger
+
+    write_audit_record(tmp_path, {"run_hash": "abc", "exit_code": 0}, deterministic=True, backend="tezca")
+    with Ledger(str(tmp_path / ".tonal" / "audit.db")) as ledger:
+        assert len(ledger) == 1
+        ok, _ = ledger.verify()
+        assert ok
+
+
+def test_tezca_backend_reports_missing_package(tmp_path, monkeypatch) -> None:
+    monkeypatch.setitem(sys.modules, "tezca", None)
+    with pytest.raises(AuditError, match="needs the tezca package"):
+        write_audit_record(tmp_path, {"x": 1}, deterministic=True, backend="tezca")
+
+
+def test_audit_backend_selection() -> None:
+    from tonal_harness.audit import BACKEND_JSONL, BACKEND_TEZCA, audit_backend
+
+    assert audit_backend(None) == BACKEND_JSONL
+    assert audit_backend({"audit_backend": "tezca"}) == BACKEND_TEZCA
+    with pytest.raises(AuditError, match="audit_backend must be one of"):
+        audit_backend({"audit_backend": "splunk"})
+
+
+def test_run_uses_tezca_when_configured(tmp_path) -> None:
+    pytest.importorskip("tezca")
+    contract = {
+        "version": "1.0",
+        "project": "p",
+        "logging": {"audit": "audit-log", "audit_backend": "tezca"},
+        "stages": [{"name": "a", "commands": [PASS]}],
+    }
+    run_stages(contract, tmp_path, deterministic=True, base_env={})
+    assert (tmp_path / ".tonal" / "audit.db").is_file()
+    assert not (tmp_path / ".tonal" / "audit.jsonl").exists()
