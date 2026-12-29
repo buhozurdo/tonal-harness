@@ -234,3 +234,22 @@ def test_load_contract_unreadable_path(tmp_path) -> None:
     # A directory cannot be read as a file; the OSError branch reports it.
     with pytest.raises(ContractError, match="cannot read"):
         load_contract(tmp_path)
+
+
+def test_non_string_choice_values_are_reported_not_crashing() -> None:
+    errors = validate_contract(
+        _minimal(
+            determinism={"network": ["isolated"]},
+            environment={"runner": {"kind": "container"}, "secrets": {"provider": [1]}},
+        )
+    )
+    assert "determinism.network: must be one of ['allowed', 'isolated']" in errors
+    assert any(error.startswith("environment.runner") for error in errors)
+    assert any(error.startswith("environment.secrets.provider") for error in errors)
+
+
+def test_non_utf8_contract_is_a_contract_error(tmp_path) -> None:
+    path = tmp_path / "harness.yaml"
+    path.write_bytes(b"project: \xff\xfe\n")
+    with pytest.raises(ContractError, match="must be UTF-8 encoded"):
+        load_contract(path)
