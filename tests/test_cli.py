@@ -45,8 +45,9 @@ def test_cli_validate_missing_file(tmp_path, capsys) -> None:
     assert "file not found" in captured.err
 
 
-def test_cli_run_requires_local_flag(capsys) -> None:
+def test_cli_run_missing_contract(tmp_path, capsys, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
     exit_code = main(["run"])
     captured = capsys.readouterr()
     assert exit_code == 2
-    assert "pass --local" in captured.err
+    assert "file not found" in captured.err

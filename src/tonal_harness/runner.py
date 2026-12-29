@@ -14,6 +14,7 @@ Exit codes used by the CLI:
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import shlex
 import subprocess
@@ -23,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from tonal_harness.contract import LOCKFILE_NAMES
+from tonal_harness.container import ContainerError, build_docker_command, validate_pinned_image
 from tonal_harness.determinism import (
     DeterminismError,
     DeterminismSettings,
@@ -30,6 +32,10 @@ from tonal_harness.determinism import (
     digest_tree,
     run_hash,
 )
+
+RUNNER_LOCAL = "local"
+RUNNER_CONTAINER = "container"
+RUNNERS = (RUNNER_LOCAL, RUNNER_CONTAINER)
 
 STATUS_PASSED = "passed"
 STATUS_FAILED = "failed"
@@ -60,6 +66,7 @@ class RunReport:
     deterministic: bool
     environment: dict[str, str]
     stages: list[StageResult]
+    runner: str = RUNNER_LOCAL
 
     @property
     def exit_code(self) -> int:
@@ -96,6 +103,7 @@ def run_stages(
     deterministic: bool = False,
     as_of: str | None = None,
     base_env: Mapping[str, str] | None = None,
+    runner: str = RUNNER_LOCAL,
 ) -> RunReport:
     """Run the selected stages and return a :class:`RunReport`.
 
@@ -107,22 +115,23 @@ def run_stages(
             Contracts that set ``determinism.enabled`` always enforce it.
         as_of: frozen clock that overrides ``determinism.as_of``.
         base_env: environment to start from; defaults to a copy of ``os.environ``.
+        runner: ``"local"`` runs commands on the host; ``"container"`` runs each
+            stage's commands in its digest-pinned image through Docker.
 
     Raises:
-        RunError: if the stage is unknown or the determinism settings are invalid.
+        RunError: if the stage is unknown, the determinism settings are invalid,
+            or a container stage has no digest-pinned image.
     """
+    if runner not in RUNNERS:
+        raise RunError(f"unknown runner {runner!r}")
     root = Path(contract_dir)
     selected = _select_stages(contract, stage_name)
 
     try:
         settings = DeterminismSettings.from_contract(contract.get("determinism"))
         if as_of is not None:
-            settings = DeterminismSettings(
-                enabled=settings.enabled,
-                seed=settings.seed,
-                timezone=settings.timezone,
-                as_of=DeterminismSettings.from_contract({"as_of": as_of}).as_of,
-                sort_json_keys=settings.sort_json_keys,
+            settings = dataclasses.replace(
+                settings, as_of=DeterminismSettings.from_contract({"as_of": as_of}).as_of
             )
         enforce = deterministic or settings.enabled
         determinism_env = settings.environment() if enforce else {}
@@ -132,10 +141,19 @@ def run_stages(
     env = dict(os.environ if base_env is None else base_env)
     env.update(determinism_env)
 
+    images: dict[str, str] = {}
+    if runner == RUNNER_CONTAINER:
+        for stage in selected:
+            if stage.get("commands"):
+                try:
+                    images[stage["name"]] = validate_pinned_image(stage.get("image"))
+                except ContainerError as exc:
+                    raise RunError(f"stage {stage['name']!r}: {exc}") from exc
+
     rules = [rule for stage in selected for rule in stage.get("rules", [])]
     digest = run_hash(
         code_digest=digest_tree(root),
-        variables=determinism_env,
+        variables={**determinism_env, **{f"image[{name}]": image for name, image in images.items()}},
         lockfile_digest=_lockfile_digest(root),
         seed=settings.seed,
         rules=rules,
@@ -150,7 +168,23 @@ def run_stages(
         command_results: list[CommandResult] = []
         status = STATUS_PASSED
         for command in commands:
-            completed = subprocess.run(shlex.split(command), cwd=root, env=env, check=False)
+            argv = shlex.split(command)
+            if runner == RUNNER_CONTAINER:
+                isolated = settings.network == "isolated"
+                try:
+                    argv = build_docker_command(
+                        image=images[stage["name"]],
+                        argv=argv,
+                        workdir=root,
+                        env=determinism_env,
+                        isolated=isolated,
+                    )
+                except ContainerError as exc:
+                    raise RunError(str(exc)) from exc
+            try:
+                completed = subprocess.run(argv, cwd=root, env=env, check=False)
+            except FileNotFoundError as exc:
+                raise RunError(f"executable not found: {argv[0]!r}") from exc
             command_results.append(CommandResult(command, completed.returncode))
             if completed.returncode != 0:
                 status = STATUS_FAILED
@@ -159,13 +193,20 @@ def run_stages(
         if status == STATUS_FAILED:
             break
 
-    return RunReport(run_hash=digest, deterministic=enforce, environment=determinism_env, stages=results)
+    return RunReport(
+        run_hash=digest,
+        deterministic=enforce,
+        environment=determinism_env,
+        stages=results,
+        runner=runner,
+    )
 
 
 def format_report(report: RunReport) -> str:
     """Return a human-readable summary of ``report``."""
     lines = [
         f"RunHash: {report.run_hash}",
+        f"Runner: {report.runner}",
         f"Deterministic: {'yes' if report.deterministic else 'no'}",
     ]
     for stage in report.stages:

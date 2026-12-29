@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tonal validate [--file harness.yaml]` checks the schema, stage definitions and, when `determinism.require_lockfile` is true, the presence of a lockfile.
 - Determinism engine (`tonal_harness.determinism`): canonical JSON, `RunHash` (SHA-256 over code, variables, lockfile, seed and rules), and the `TZ=UTC` / `HARNESS_SEED` / frozen-clock environment for a run.
 - Local runner and `tonal run --local [--deterministic] [--stage NAME] [--as-of TS] [--json]`. Exit codes: 0 passed, 1 a stage failed, 2 invalid request.
+- Container runner (`tonal_harness.container`): stages run in digest-pinned images through Docker with `--pull never`; `determinism.network: isolated` (the default) runs them with `--network none`. `tonal run` uses `environment.runner` from the contract unless `--local` is passed.
 
 ## [0.1.0] - 2026-12-28
 

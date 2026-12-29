@@ -10,7 +10,7 @@ from pathlib import Path
 
 from tonal_harness import __version__
 from tonal_harness.contract import ContractError, load_contract
-from tonal_harness.runner import RunError, format_report, run_stages
+from tonal_harness.runner import RUNNER_CONTAINER, RUNNER_LOCAL, RunError, format_report, run_stages
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -28,7 +28,11 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command")
 
     run_parser = subparsers.add_parser("run", help="Execute harness stages.")
-    run_parser.add_argument("--local", action="store_true", help="Run locally.")
+    run_parser.add_argument(
+        "--local",
+        action="store_true",
+        help="Run on the host, ignoring environment.runner in the contract.",
+    )
     run_parser.add_argument(
         "--deterministic",
         action="store_true",
@@ -74,18 +78,20 @@ def _run_validate(contract_file: str) -> int:
 
 def _run_run(args: argparse.Namespace) -> int:
     """Execute `tonal run`. Exit codes: 0 passed, 1 stage failed, 2 invalid request."""
-    if not args.local:
-        print("tonal: only local runs are implemented; pass --local.", file=sys.stderr)
-        return 2
     contract_path = Path(args.file)
     try:
         contract = load_contract(contract_path)
+        if args.local:
+            runner = RUNNER_LOCAL
+        else:
+            runner = (contract.get("environment") or {}).get("runner", RUNNER_CONTAINER)
         report = run_stages(
             contract,
             contract_path.resolve().parent,
             stage_name=args.stage,
             deterministic=args.deterministic,
             as_of=args.as_of,
+            runner=runner,
         )
     except (ContractError, RunError) as exc:
         errors = exc.errors if isinstance(exc, ContractError) else [str(exc)]

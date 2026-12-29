@@ -97,6 +97,7 @@ class DeterminismSettings:
     timezone: str = UTC_TIMEZONE
     as_of: _dt.datetime | None = None
     sort_json_keys: bool = True
+    network: str = "isolated"
 
     @classmethod
     def from_contract(cls, section: Mapping[str, Any] | None) -> DeterminismSettings:
@@ -110,6 +111,7 @@ class DeterminismSettings:
             timezone=str(section.get("timezone", UTC_TIMEZONE)),
             as_of=parse_as_of(as_of) if as_of is not None else None,
             sort_json_keys=bool(section.get("sort_json_keys", True)),
+            network=str(section.get("network", "isolated")),
         )
 
     def environment(self) -> dict[str, str]:
