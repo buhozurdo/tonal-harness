@@ -48,12 +48,31 @@ def test_failed_command_stops_the_run(tmp_path) -> None:
     assert len(report.stages[0].commands) == 1
 
 
-def test_plugin_only_stage_is_skipped(tmp_path) -> None:
-    contract = _contract([{"name": "plug", "plugin": "envcheck"}])
+def test_plugin_only_stage_runs_the_plugin(tmp_path) -> None:
+    contract = _contract([{"name": "plug", "plugin": "envcheck", "config": {"required": []}}])
     report = run_stages(contract, tmp_path, base_env={})
     assert report.exit_code == 0
-    assert report.stages[0].status == "skipped"
-    assert report.stages[0].detail == "no commands to run"
+    assert report.stages[0].status == "passed"
+    assert report.stages[0].detail.startswith("envcheck:")
+
+
+def test_failing_plugin_fails_the_run(tmp_path, monkeypatch) -> None:
+    monkeypatch.delenv("TH_TEST_MISSING_VAR", raising=False)
+    contract = _contract(
+        [
+            {"name": "plug", "plugin": "envcheck", "config": {"required": ["TH_TEST_MISSING_VAR"]}},
+            {"name": "after", "commands": [PASS]},
+        ]
+    )
+    report = run_stages(contract, tmp_path, base_env={})
+    assert report.exit_code == 1
+    assert [stage.name for stage in report.stages] == ["plug"]
+    assert "TH_TEST_MISSING_VAR" in report.stages[0].detail
+
+
+def test_unknown_plugin_is_a_run_error(tmp_path) -> None:
+    with pytest.raises(RunError, match="unknown plugin 'nope'"):
+        run_stages(_contract([{"name": "x", "plugin": "nope"}]), tmp_path, base_env={})
 
 
 def test_single_stage_selection_and_unknown_stage(tmp_path) -> None:

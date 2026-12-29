@@ -141,10 +141,10 @@ def test_missing_docker_is_a_run_error(tmp_path, monkeypatch) -> None:
         run_stages(contract, tmp_path, runner=RUNNER_CONTAINER, base_env={})
 
 
-def test_plugin_only_container_stage_is_skipped_without_image(tmp_path) -> None:
-    contract = _contract([{"name": "plug", "plugin": "envcheck"}])
+def test_plugin_only_container_stage_needs_no_image(tmp_path) -> None:
+    contract = _contract([{"name": "plug", "plugin": "envcheck", "config": {"required": []}}])
     report = run_stages(contract, tmp_path, runner=RUNNER_CONTAINER, base_env={})
-    assert report.stages[0].status == "skipped"
+    assert report.stages[0].status == "passed"
 
 
 def test_unknown_runner_is_rejected(tmp_path) -> None:
