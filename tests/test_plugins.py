@@ -22,8 +22,14 @@ from tonal_harness.plugins import (
 AWS_KEY = "AKIA" + "A" * 16  # shaped like an AWS access key id, not a real credential
 
 
-def test_registry_lists_the_four_plugins() -> None:
-    assert set(PLUGINS) == {"envcheck", "secret-scanner", "jsonmask", "jsonschema-changelog"}
+def test_registry_lists_the_plugins() -> None:
+    assert set(PLUGINS) == {
+        "envcheck",
+        "secret-scanner",
+        "jsonmask",
+        "jsonschema-changelog",
+        "rule-engine-mini",
+    }
 
 
 def test_unknown_plugin_raises() -> None:

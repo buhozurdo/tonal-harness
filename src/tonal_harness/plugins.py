@@ -14,6 +14,8 @@ Plugins:
   It reports the file and line, never the secret value.
 * ``jsonmask``: fails when a JSON file listed in ``paths`` holds a value for a sensitive
   key in ``fields`` that is not already masked (``"***"``).
+* ``rule-engine-mini``: evaluates the stage's ``rules`` (for example ``metrics.test_coverage >= 80``)
+  against the JSON metrics file in ``metrics``. A missing metric fails the gate.
 * ``jsonschema-changelog``: fails when the JSON schema at ``schema_path`` breaks the
   version at ``base_ref`` (a removed property, a changed type, a new required field,
   or a removed enum value).
@@ -207,7 +209,17 @@ def jsonschema_changelog(config: Mapping[str, Any], contract_dir: Path) -> Plugi
     return PluginResult(True, f"no breaking changes against {base_ref}")
 
 
+def _rule_engine_mini(config: Mapping[str, Any], contract_dir: Path) -> PluginResult:
+    from tonal_harness.quality import QualityError, rule_engine_mini
+
+    try:
+        return rule_engine_mini(config, contract_dir)
+    except QualityError as exc:
+        raise PluginError(str(exc)) from exc
+
+
 PLUGINS: dict[str, Callable[[Mapping[str, Any], Path], PluginResult]] = {
+    "rule-engine-mini": _rule_engine_mini,
     "envcheck": envcheck,
     "secret-scanner": secret_scanner,
     "jsonmask": jsonmask,
