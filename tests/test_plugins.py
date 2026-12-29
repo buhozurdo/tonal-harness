@@ -29,6 +29,7 @@ def test_registry_lists_the_plugins() -> None:
         "jsonmask",
         "jsonschema-changelog",
         "rule-engine-mini",
+        "rag-evaluation",
     }
 
 

@@ -16,6 +16,8 @@ Plugins:
   key in ``fields`` that is not already masked (``"***"``).
 * ``rule-engine-mini``: evaluates the stage's ``rules`` (for example ``metrics.test_coverage >= 80``)
   against the JSON metrics file in ``metrics``. A missing metric fails the gate.
+* ``rag-evaluation``: scores a golden dataset with faithfulness and relevance and fails when a
+  mean is below its ``thresholds`` entry. See :mod:`tonal_harness.rag`.
 * ``jsonschema-changelog``: fails when the JSON schema at ``schema_path`` breaks the
   version at ``base_ref`` (a removed property, a changed type, a new required field,
   or a removed enum value).
@@ -218,7 +220,17 @@ def _rule_engine_mini(config: Mapping[str, Any], contract_dir: Path) -> PluginRe
         raise PluginError(str(exc)) from exc
 
 
+def _rag_evaluation(config: Mapping[str, Any], contract_dir: Path) -> PluginResult:
+    from tonal_harness.rag import RagError, rag_evaluation
+
+    try:
+        return rag_evaluation(config, contract_dir)
+    except RagError as exc:
+        raise PluginError(str(exc)) from exc
+
+
 PLUGINS: dict[str, Callable[[Mapping[str, Any], Path], PluginResult]] = {
+    "rag-evaluation": _rag_evaluation,
     "rule-engine-mini": _rule_engine_mini,
     "envcheck": envcheck,
     "secret-scanner": secret_scanner,
