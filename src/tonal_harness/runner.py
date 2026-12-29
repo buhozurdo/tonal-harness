@@ -184,7 +184,8 @@ def run_stages(
         failed = False
         for name in plugins:
             try:
-                outcome = run_plugin(name, stage.get("config") or {}, root)
+                plugin_config = {**(stage.get("config") or {}), "rules": stage.get("rules") or []}
+                outcome = run_plugin(name, plugin_config, root)
             except PluginError as exc:
                 raise RunError(f"stage {stage['name']!r}: {exc}") from exc
             plugin_details.append(f"{name}: {outcome.detail}")

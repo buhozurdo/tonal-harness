@@ -28,7 +28,7 @@ dependencies = [
 
 [project.optional-dependencies]
 rules = []
-rag = []
+rag = ["rag-evaluation-framework>=0.1.0"]
 security = []
 contracts = []
 audit = []

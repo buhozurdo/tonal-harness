@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Container runner (`tonal_harness.container`): stages run in digest-pinned images through Docker with `--pull never`; `determinism.network: isolated` (the default) runs them with `--network none`. `tonal run` uses `environment.runner` from the contract unless `--local` is passed.
 - Built-in plugins (`tonal_harness.plugins`): `envcheck`, `secret-scanner`, `jsonmask` and `jsonschema-changelog`. Stages can name plugins with `plugin`/`plugins` and their `config`; a failing plugin fails the run.
 - Audit trail: `logging.audit: audit-log` appends one JSON line per run to `.tonal/audit.jsonl` (RunHash, runner, stage outcomes, exit code). The `.tonal` directory is excluded from the code digest.
+- RAG evaluation (`rag-evaluation` plugin): scores a golden dataset with faithfulness and relevance. The built-in `builtin` backend is deterministic and needs no model. The optional `rag-evaluation-framework` backend (extra `rag`) takes a judge as `module:callable`. Scores are cached in `.tonal/cache/rag-eval.json`.
+- Quality gates (`rule-engine-mini` plugin): stages evaluate rules such as `metrics.test_coverage >= 80` against a JSON metrics file. A missing metric fails the gate.
 
 ## [0.1.0] - 2026-12-28
 
