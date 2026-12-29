@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- `harness.yaml` contract parser and validator (`tonal_harness.contract`), using a stdlib-only parser for the YAML subset the contract needs.
+- `harness.yaml` contract loader and validator (`tonal_harness.contract`), using PyYAML's safe loader.
 - `tonal validate [--file harness.yaml]` checks the schema, stage definitions and, when `determinism.require_lockfile` is true, the presence of a lockfile.
 
 ## [0.1.0] - 2026-12-28

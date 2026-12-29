@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-import pytest
+import datetime as dt
 
-from tonal_harness.contract import (
-    ContractError,
-    YamlSubsetError,
-    load_contract,
-    parse_yaml_subset,
-    validate_contract,
-)
+import pytest
+import yaml
+
+from tonal_harness.contract import ContractError, load_contract, validate_contract
 
 README_EXAMPLE = """\
 version: "1.0"
@@ -76,77 +73,20 @@ def _minimal(**overrides) -> dict:
     return data
 
 
-# --- YAML subset parser -----------------------------------------------------
-
-
-def test_parses_scalars() -> None:
-    data = parse_yaml_subset("a: 1\nb: 2.5\nc: true\nd: False\ne: null\nf: ~\ng: plain text\n")
-    assert data == {"a": 1, "b": 2.5, "c": True, "d": False, "e": None, "f": None, "g": "plain text"}
-
-
-def test_parses_quoted_strings_and_keeps_hash_inside_quotes() -> None:
-    data = parse_yaml_subset("a: \"x # not a comment\"\nb: 'it''s'\nc: value # comment\n")
-    assert data == {"a": "x # not a comment", "b": "it's", "c": "value"}
-
-
-def test_parses_flow_sequence_and_nested_sequence_of_mappings() -> None:
-    text = (
-        "items: [a, \"b, c\", 3]\n"
-        "stages:\n"
-        "  - name: one\n"
-        "    commands:\n"
-        "      - echo hi\n"
-        "  - name: two\n"
-    )
-    assert parse_yaml_subset(text) == {
-        "items": ["a", "b, c", 3],
-        "stages": [{"name": "one", "commands": ["echo hi"]}, {"name": "two"}],
-    }
-
-
-def test_parses_sequence_at_same_indent_as_parent_key() -> None:
-    text = "stages:\n- name: one\n- name: two\n"
-    assert parse_yaml_subset(text) == {"stages": [{"name": "one"}, {"name": "two"}]}
-
-
-def test_parses_empty_values_and_nested_dash_blocks() -> None:
-    text = "a:\nb: 1\nlist:\n  -\n    x: 2\n  -\n"
-    assert parse_yaml_subset(text) == {"a": None, "b": 1, "list": [{"x": 2}, None]}
-
-
-def test_comment_handling_respects_escaped_quotes() -> None:
-    assert parse_yaml_subset('a: "say \\"hi # there\\"" # tail\n') == {"a": 'say "hi # there"'}
-
-
-def test_empty_document_parses_to_none() -> None:
-    assert parse_yaml_subset("# only a comment\n\n") is None
-
-
-@pytest.mark.parametrize(
-    ("text", "message"),
-    [
-        ("a: 1\n\tb: 2\n", "tabs are not allowed"),
-        ("a: 1\na: 2\n", "duplicate key"),
-        ("a: |\n  text\n", "unsupported YAML construct"),
-        ("a: {x: 1}\n", "unsupported YAML construct"),
-        ("a: &anchor 1\n", "unsupported YAML construct"),
-        ("a: \"unterminated\n", "invalid double-quoted string"),
-        ("a: 'unterminated\n", "unterminated single-quoted string"),
-        ("a: [1, 2\n", "unterminated flow sequence"),
-        ("just text\n", "expected 'key: value'"),
-        ("a:\n    b: 1\n  c: 2\n", "unexpected indentation"),
-    ],
-)
-def test_parser_rejects_unsupported_or_malformed_yaml(text: str, message: str) -> None:
-    with pytest.raises(YamlSubsetError, match=message):
-        parse_yaml_subset(text)
-
-
 # --- Contract validation ----------------------------------------------------
 
 
 def test_readme_example_is_valid() -> None:
-    assert validate_contract(parse_yaml_subset(README_EXAMPLE)) == []
+    assert validate_contract(yaml.safe_load(README_EXAMPLE)) == []
+
+
+def test_yaml_native_timestamp_is_accepted() -> None:
+    data = _minimal(determinism={"as_of": dt.datetime(2026, 12, 27, tzinfo=dt.timezone.utc)})
+    assert validate_contract(data) == []
+
+
+def test_non_mapping_top_level_is_rejected() -> None:
+    assert validate_contract(None) == ["contract must be a mapping at the top level"]
 
 
 def test_minimal_contract_is_valid() -> None:
@@ -278,10 +218,11 @@ def test_load_contract_requires_lockfile_when_configured(tmp_path) -> None:
 
 def test_load_contract_wraps_yaml_errors(tmp_path) -> None:
     path = tmp_path / "harness.yaml"
-    path.write_text("version: |\n  x\n", encoding="utf-8")
+    path.write_text("a: [1, 2\n", encoding="utf-8")
     with pytest.raises(ContractError) as excinfo:
         load_contract(path)
-    assert excinfo.value.errors[0].startswith("yaml: line 1")
+    assert excinfo.value.errors[0].startswith("yaml: ")
+    assert "line 1" in excinfo.value.errors[0]
 
 
 def test_load_contract_missing_file(tmp_path) -> None:

@@ -1,25 +1,17 @@
 """Parsing and validation of the ``harness.yaml`` contract (TH-FEAT-1.1).
 
-Tonal follows a zero runtime dependency rule, so this module ships its own
-parser for the YAML subset used by ``harness.yaml``:
-
-* block mappings and block sequences, indented with spaces;
-* plain, single-quoted and double-quoted scalars;
-* integers, floats, booleans and null;
-* flow sequences on one line, such as ``[faithfulness, relevance]``;
-* ``#`` comments.
-
-Anchors, aliases, tags, flow mappings and block scalars (``|`` and ``>``) are
-rejected with a clear error instead of being guessed at.
+The file is read with PyYAML's safe loader, so only plain YAML data is accepted
+(no arbitrary Python object tags). This module then checks that data against
+the contract schema and reports every problem it finds with a readable path.
 """
 
 from __future__ import annotations
 
 import datetime as _dt
-import json
-import re
 from pathlib import Path
 from typing import Any
+
+import yaml
 
 LOCKFILE_NAMES: tuple[str, ...] = (
     "uv.lock",
@@ -45,198 +37,12 @@ SECRET_PROVIDERS = frozenset({"env", "vault", "cloud-secrets"})
 LOGGING_KEYS = frozenset({"sanitizer", "audit"})
 STAGE_KEYS = frozenset({"name", "profile", "image", "plugin", "plugins", "commands", "config", "rules"})
 
-_KEY_RE = re.compile(r'^((?:"[^"]*")|(?:\'[^\']*\')|[^\s"\'\[\]{}#][^:]*?)\s*:(?:\s+(.*))?$')
-_INT_RE = re.compile(r"[-+]?\d+")
-_FLOAT_RE = re.compile(r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?")
-
-
-class YamlSubsetError(ValueError):
-    """Raised when the input uses YAML that this parser does not support or is malformed."""
-
-    def __init__(self, lineno: int, message: str) -> None:
-        super().__init__(f"line {lineno}: {message}")
-        self.lineno = lineno
-
-
 class ContractError(ValueError):
     """Raised when a ``harness.yaml`` file cannot be read, parsed or validated."""
 
     def __init__(self, errors: list[str]) -> None:
         self.errors = list(errors)
         super().__init__("; ".join(self.errors))
-
-
-# ---------------------------------------------------------------------------
-# YAML subset parser
-# ---------------------------------------------------------------------------
-
-
-def _strip_comment(raw: str) -> str:
-    """Remove a trailing ``#`` comment, ignoring ``#`` inside quoted strings."""
-    quote: str | None = None
-    escaped = False
-    for index, char in enumerate(raw):
-        if quote == '"':
-            if escaped:
-                escaped = False
-            elif char == "\\":
-                escaped = True
-            elif char == '"':
-                quote = None
-        elif quote == "'":
-            if char == "'":
-                quote = None
-        elif char in "\"'" and (index == 0 or raw[index - 1] in " \t[,"):
-            quote = char
-        elif char == "#" and (index == 0 or raw[index - 1] in " \t"):
-            return raw[:index]
-    return raw
-
-
-def _split_flow_items(inner: str) -> list[str]:
-    """Split the inside of a flow sequence on commas that are outside quotes."""
-    items: list[str] = []
-    buffer: list[str] = []
-    quote: str | None = None
-    for char in inner:
-        if quote:
-            buffer.append(char)
-            if char == quote:
-                quote = None
-        elif char in "\"'":
-            quote = char
-            buffer.append(char)
-        elif char == ",":
-            items.append("".join(buffer).strip())
-            buffer = []
-        else:
-            buffer.append(char)
-    items.append("".join(buffer).strip())
-    return [item for item in items if item]
-
-
-def _parse_scalar(raw: str, lineno: int) -> Any:
-    """Convert one scalar (or one-line flow sequence) into a Python value."""
-    text = raw.strip()
-    if text.startswith('"'):
-        try:
-            return json.loads(text)
-        except ValueError as exc:
-            raise YamlSubsetError(lineno, "invalid double-quoted string") from exc
-    if text.startswith("'"):
-        if len(text) < 2 or not text.endswith("'"):
-            raise YamlSubsetError(lineno, "unterminated single-quoted string")
-        return text[1:-1].replace("''", "'")
-    if text.startswith("["):
-        if not text.endswith("]"):
-            raise YamlSubsetError(lineno, "unterminated flow sequence")
-        return [_parse_scalar(item, lineno) for item in _split_flow_items(text[1:-1])]
-    if text[:1] in ("{", "|", ">", "&", "*", "!"):
-        raise YamlSubsetError(lineno, f"unsupported YAML construct starting with {text[0]!r}")
-    lowered = text.lower()
-    if text in ("", "~") or lowered == "null":
-        return None
-    if lowered == "true":
-        return True
-    if lowered == "false":
-        return False
-    if _INT_RE.fullmatch(text):
-        return int(text)
-    if _FLOAT_RE.fullmatch(text) and ("." in text or "e" in lowered):
-        return float(text)
-    return text
-
-
-def _parse_key(raw: str, lineno: int) -> str:
-    """Return a mapping key, unquoting it when needed."""
-    key = raw.strip()
-    if key[:1] in ("\"", "'"):
-        return str(_parse_scalar(key, lineno))
-    return key
-
-
-def _is_sequence_item(content: str) -> bool:
-    return content == "-" or content.startswith("- ")
-
-
-def _parse_block(lines: list[list[Any]], pos: int, indent: int) -> tuple[Any, int]:
-    if _is_sequence_item(lines[pos][2]):
-        return _parse_sequence(lines, pos, indent)
-    return _parse_mapping(lines, pos, indent)
-
-
-def _parse_mapping(lines: list[list[Any]], pos: int, indent: int) -> tuple[dict[str, Any], int]:
-    result: dict[str, Any] = {}
-    while pos < len(lines) and lines[pos][0] == indent:
-        _, lineno, content = lines[pos]
-        match = _KEY_RE.match(content)
-        if match is None:
-            raise YamlSubsetError(lineno, f"expected 'key: value', got {content!r}")
-        key = _parse_key(match.group(1), lineno)
-        if key in result:
-            raise YamlSubsetError(lineno, f"duplicate key {key!r}")
-        rest = match.group(2)
-        pos += 1
-        if rest:
-            result[key] = _parse_scalar(rest, lineno)
-        elif pos < len(lines) and lines[pos][0] > indent:
-            result[key], pos = _parse_block(lines, pos, lines[pos][0])
-        elif pos < len(lines) and lines[pos][0] == indent and _is_sequence_item(lines[pos][2]):
-            # A sequence may sit at the same indentation as its parent key.
-            result[key], pos = _parse_sequence(lines, pos, indent)
-        else:
-            result[key] = None
-    if pos < len(lines) and lines[pos][0] > indent:
-        raise YamlSubsetError(lines[pos][1], "unexpected indentation")
-    return result, pos
-
-
-def _parse_sequence(lines: list[list[Any]], pos: int, indent: int) -> tuple[list[Any], int]:
-    result: list[Any] = []
-    while pos < len(lines) and lines[pos][0] == indent and _is_sequence_item(lines[pos][2]):
-        _, lineno, content = lines[pos]
-        item = content[1:].lstrip()
-        if item == "":
-            pos += 1
-            if pos < len(lines) and lines[pos][0] > indent:
-                value, pos = _parse_block(lines, pos, lines[pos][0])
-            else:
-                value = None
-        elif _KEY_RE.match(item) and not item.startswith("- "):
-            # "- key: value" starts a mapping whose keys sit at the item's column.
-            item_indent = indent + (len(content) - len(item))
-            lines[pos] = [item_indent, lineno, item]
-            value, pos = _parse_block(lines, pos, item_indent)
-        else:
-            value = _parse_scalar(item, lineno)
-            pos += 1
-        result.append(value)
-    if pos < len(lines) and lines[pos][0] > indent:
-        raise YamlSubsetError(lines[pos][1], "unexpected indentation")
-    return result, pos
-
-
-def parse_yaml_subset(text: str) -> Any:
-    """Parse ``text`` using the supported YAML subset and return plain Python objects.
-
-    Raises:
-        YamlSubsetError: if the text is malformed or uses unsupported YAML.
-    """
-    lines: list[list[Any]] = []
-    for lineno, raw in enumerate(text.splitlines(), start=1):
-        content = _strip_comment(raw).rstrip()
-        stripped = content.lstrip()
-        if "\t" in content[: len(content) - len(stripped)]:
-            raise YamlSubsetError(lineno, "tabs are not allowed for indentation")
-        if not stripped or stripped in ("---", "..."):
-            continue
-        lines.append([len(content) - len(stripped), lineno, stripped])
-    if not lines:
-        return None
-    value, pos = _parse_block(lines, 0, lines[0][0])
-    if pos != len(lines):
-        raise YamlSubsetError(lines[pos][1], "unexpected indentation")
-    return value
 
 
 # ---------------------------------------------------------------------------
@@ -253,6 +59,8 @@ def _check_unknown(section: dict[str, Any], allowed: frozenset[str], path: str) 
 
 
 def _check_iso_timestamp(value: Any, path: str) -> list[str]:
+    if isinstance(value, (_dt.datetime, _dt.date)):
+        return []
     if not isinstance(value, str):
         return [f"{path}: must be an ISO-8601 string"]
     try:
@@ -399,8 +207,8 @@ def load_contract(path: str | Path) -> dict[str, Any]:
         raise ContractError([f"cannot read {contract_path}: {exc.strerror}"]) from exc
 
     try:
-        data = parse_yaml_subset(text)
-    except YamlSubsetError as exc:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
         raise ContractError([f"yaml: {exc}"]) from exc
 
     errors = validate_contract(data)
