@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tonal-harness"
-version = "0.1.0"
+version = "0.2.0"
 description = "A unified, hermetic, fully deterministic execution harness for Devs, DevOps, and DataOps."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -27,11 +27,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-rules = []
-rag = []
+rules = ["rule-engine-mini>=0.5.0"]
+rag = ["rag-evaluation-framework>=0.1.0"]
 security = []
 contracts = []
-audit = []
+audit = ["tezca>=0.4.0"]
 all = [
     "tonal-harness[rules,rag,security,contracts,audit]",
 ]

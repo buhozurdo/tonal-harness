@@ -34,7 +34,7 @@ NETWORK_MODES = frozenset({"isolated", "allowed"})
 ENVIRONMENT_KEYS = frozenset({"runner", "hermetic", "secrets"})
 RUNNERS = frozenset({"container", "local"})
 SECRET_PROVIDERS = frozenset({"env", "vault", "cloud-secrets"})
-LOGGING_KEYS = frozenset({"sanitizer", "audit"})
+LOGGING_KEYS = frozenset({"sanitizer", "audit", "audit_backend"})
 STAGE_KEYS = frozenset({"name", "profile", "image", "plugin", "plugins", "commands", "config", "rules"})
 
 class ContractError(ValueError):

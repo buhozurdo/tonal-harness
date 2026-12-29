@@ -7,12 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 ### Added
 - `harness.yaml` contract loader and validator (`tonal_harness.contract`), using PyYAML's safe loader.
 - `tonal validate [--file harness.yaml]` checks the schema, stage definitions and, when `determinism.require_lockfile` is true, the presence of a lockfile.
 - Determinism engine (`tonal_harness.determinism`): canonical JSON, `RunHash` (SHA-256 over code, variables, lockfile, seed and rules), and the `TZ=UTC` / `HARNESS_SEED` / frozen-clock environment for a run.
 - Local runner and `tonal run --local [--deterministic] [--stage NAME] [--as-of TS] [--json]`. Exit codes: 0 passed, 1 a stage failed, 2 invalid request.
 - Container runner (`tonal_harness.container`): stages run in digest-pinned images through Docker with `--pull never`; `determinism.network: isolated` (the default) runs them with `--network none`. `tonal run` uses `environment.runner` from the contract unless `--local` is passed.
+- Built-in plugins (`tonal_harness.plugins`): `envcheck`, `secret-scanner`, `jsonmask` and `jsonschema-changelog`. Stages can name plugins with `plugin`/`plugins` and their `config`; a failing plugin fails the run.
+- Audit trail: `logging.audit: audit-log` appends one JSON line per run to `.tonal/audit.jsonl` (RunHash, runner, stage outcomes, exit code). The `.tonal` directory is excluded from the code digest.
+- Optional packages: `rule-engine-mini` evaluates quality-gate rules with `engine: package` (extra `rules`). `tezca` records audit events with `logging.audit_backend: tezca` (extra `audit`). The built-in engines stay the default.
+- RAG evaluation (`rag-evaluation` plugin): scores a golden dataset with faithfulness and relevance. The built-in `builtin` backend is deterministic and needs no model. The optional `rag-evaluation-framework` backend (extra `rag`) takes a judge as `module:callable`. Scores are cached in `.tonal/cache/rag-eval.json`.
+- Quality gates (`rule-engine-mini` plugin): stages evaluate rules such as `metrics.test_coverage >= 80` against a JSON metrics file. A missing metric fails the gate.
 
 ## [0.1.0] - 2026-12-28
 

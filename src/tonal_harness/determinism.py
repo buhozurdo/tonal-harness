@@ -43,7 +43,7 @@ def digest_file(path: str | Path) -> str:
     return sha256_hex(Path(path).read_bytes())
 
 
-DEFAULT_EXCLUDED_DIRS = frozenset({".git", "__pycache__", ".pytest_cache", ".venv"})
+DEFAULT_EXCLUDED_DIRS = frozenset({".git", "__pycache__", ".pytest_cache", ".venv", ".tonal"})
 
 
 def digest_tree(root: str | Path, exclude_dirs: Iterable[str] = DEFAULT_EXCLUDED_DIRS) -> str:
