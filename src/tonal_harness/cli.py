@@ -7,6 +7,7 @@ import sys
 from collections.abc import Sequence
 
 from tonal_harness import __version__
+from tonal_harness.contract import ContractError, load_contract
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -33,12 +34,29 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--stage", help="Run a specific stage.")
     run_parser.add_argument("--as-of", help="Frozen ISO-8601 timestamp (UTC).")
 
-    subparsers.add_parser(
+    validate_parser = subparsers.add_parser(
         "validate",
         help="Validate policies, lockfiles, and contracts without executing.",
     )
+    validate_parser.add_argument(
+        "--file",
+        default="harness.yaml",
+        help="Path to the harness contract (default: harness.yaml).",
+    )
 
     return parser
+
+
+def _run_validate(contract_file: str) -> int:
+    """Validate the contract file and report the result. Returns the exit code."""
+    try:
+        load_contract(contract_file)
+    except ContractError as exc:
+        for error in exc.errors:
+            print(f"tonal: {contract_file}: {error}", file=sys.stderr)
+        return 1
+    print(f"tonal: {contract_file} is valid.")
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -50,7 +68,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.print_help()
         return 0
 
-    if args.command in {"run", "validate"}:
+    if args.command == "validate":
+        return _run_validate(args.file)
+
+    if args.command == "run":
         print(f"tonal: '{args.command}' is not implemented yet.", file=sys.stderr)
         return 1
 

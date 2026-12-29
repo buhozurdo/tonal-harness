@@ -2,9 +2,9 @@ name: Run tests and upload coverage
 
 on: 
   push:
-    branches: [main, dev]
+    branches: [main, dev, "feature/**"]
   pull_request:
-    branches: [main, dev]
+    branches: [main, dev, "feature/**"]
 
 permissions:
   contents: read
@@ -32,7 +32,7 @@ jobs:
 
       - name: Install test dependencies
         run: |
-          pip install --only-binary :all: coverage==7.6.12 iniconfig==2.0.0 packaging==24.2 pluggy==1.5.0 pytest==8.3.4 pytest-cov==6.0.0
+          pip install --only-binary :all: coverage==7.6.12 iniconfig==2.0.0 packaging==24.2 pluggy==1.5.0 pytest==8.3.4 pytest-cov==6.0.0 PyYAML==6.0.5
 
       - name: Run tests
         run: python -m pytest tests/ --cov=tonal --cov-branch --cov-report=xml
