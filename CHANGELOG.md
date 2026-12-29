@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `harness.yaml` contract loader and validator (`tonal_harness.contract`), using PyYAML's safe loader.
 - `tonal validate [--file harness.yaml]` checks the schema, stage definitions and, when `determinism.require_lockfile` is true, the presence of a lockfile.
+- Determinism engine (`tonal_harness.determinism`): canonical JSON, `RunHash` (SHA-256 over code, variables, lockfile, seed and rules), and the `TZ=UTC` / `HARNESS_SEED` / frozen-clock environment for a run.
 
 ## [0.1.0] - 2026-12-28
 
