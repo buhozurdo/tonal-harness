@@ -43,20 +43,27 @@ def digest_file(path: str | Path) -> str:
     return sha256_hex(Path(path).read_bytes())
 
 
-def digest_tree(root: str | Path) -> str:
+DEFAULT_EXCLUDED_DIRS = frozenset({".git", "__pycache__", ".pytest_cache", ".venv"})
+
+
+def digest_tree(root: str | Path, exclude_dirs: Iterable[str] = DEFAULT_EXCLUDED_DIRS) -> str:
     """Return a SHA-256 over every file under ``root``, in sorted relative-path order.
 
     Each file contributes its POSIX relative path and its content digest, so
     renaming or moving a file changes the result. Directories contribute nothing.
+    Any path with a component named in ``exclude_dirs`` is skipped.
     """
     base = Path(root)
     if not base.is_dir():
         raise DeterminismError(f"not a directory: {base}")
-    entries = sorted(
-        (path.relative_to(base).as_posix(), digest_file(path))
-        for path in base.rglob("*")
-        if path.is_file()
-    )
+    excluded = frozenset(exclude_dirs)
+    entries = []
+    for path in base.rglob("*"):
+        relative = path.relative_to(base)
+        if not path.is_file() or excluded.intersection(relative.parts):
+            continue
+        entries.append((relative.as_posix(), digest_file(path)))
+    entries.sort()
     return sha256_hex(canonical_json(entries).encode("utf-8"))
 
 
