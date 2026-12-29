@@ -23,6 +23,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from tonal_harness.audit import AuditError, audit_sink_enabled, write_audit_record
 from tonal_harness.contract import LOCKFILE_NAMES
 from tonal_harness.container import ContainerError, build_docker_command, validate_pinned_image
 from tonal_harness.determinism import (
@@ -224,13 +225,30 @@ def run_stages(
         if status == STATUS_FAILED:
             break
 
-    return RunReport(
+    report = RunReport(
         run_hash=digest,
         deterministic=enforce,
         environment=determinism_env,
         stages=results,
         runner=runner,
     )
+    try:
+        audit_enabled = audit_sink_enabled(contract.get("logging"))
+    except AuditError as exc:
+        raise RunError(str(exc)) from exc
+    if audit_enabled:
+        write_audit_record(
+            root,
+            {
+                "run_hash": report.run_hash,
+                "runner": report.runner,
+                "deterministic": report.deterministic,
+                "stages": [{"name": stage.name, "status": stage.status} for stage in report.stages],
+                "exit_code": report.exit_code,
+            },
+            deterministic=report.deterministic,
+        )
+    return report
 
 
 def format_report(report: RunReport) -> str:

@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Local runner and `tonal run --local [--deterministic] [--stage NAME] [--as-of TS] [--json]`. Exit codes: 0 passed, 1 a stage failed, 2 invalid request.
 - Container runner (`tonal_harness.container`): stages run in digest-pinned images through Docker with `--pull never`; `determinism.network: isolated` (the default) runs them with `--network none`. `tonal run` uses `environment.runner` from the contract unless `--local` is passed.
 - Built-in plugins (`tonal_harness.plugins`): `envcheck`, `secret-scanner`, `jsonmask` and `jsonschema-changelog`. Stages can name plugins with `plugin`/`plugins` and their `config`; a failing plugin fails the run.
+- Audit trail: `logging.audit: audit-log` appends one JSON line per run to `.tonal/audit.jsonl` (RunHash, runner, stage outcomes, exit code). The `.tonal` directory is excluded from the code digest.
 
 ## [0.1.0] - 2026-12-28
 
