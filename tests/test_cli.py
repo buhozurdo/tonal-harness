@@ -45,8 +45,8 @@ def test_cli_validate_missing_file(tmp_path, capsys) -> None:
     assert "file not found" in captured.err
 
 
-def test_cli_run_is_still_a_stub(capsys) -> None:
+def test_cli_run_requires_local_flag(capsys) -> None:
     exit_code = main(["run"])
     captured = capsys.readouterr()
-    assert exit_code == 1
-    assert "not implemented yet" in captured.err
+    assert exit_code == 2
+    assert "pass --local" in captured.err
