@@ -1,3 +1,0 @@
-[console_scripts]
-tonal = tonal_harness.cli:main
-tonal-harness = tonal_harness.cli:main
