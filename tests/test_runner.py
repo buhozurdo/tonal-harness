@@ -193,3 +193,17 @@ def test_cli_run_invalid_contract_and_unknown_stage(tmp_path, capsys) -> None:
     assert "file not found" in capsys.readouterr().err
     assert main(["run", "--local", "--file", _write_cli_contract(tmp_path), "--stage", "nope"]) == 2
     assert "unknown stage" in capsys.readouterr().err
+
+
+def test_hermetic_contract_rejects_local_runner(tmp_path) -> None:
+    contract = _contract([{"name": "ok", "commands": [PASS]}], environment={"hermetic": True})
+    with pytest.raises(RunError, match="container runner"):
+        run_stages(contract, tmp_path, runner="local")
+
+
+def test_cli_run_local_is_refused_for_hermetic_contract(tmp_path, capsys) -> None:
+    path = _write_cli_contract(tmp_path)
+    text = (tmp_path / "harness.yaml").read_text(encoding="utf-8")
+    (tmp_path / "harness.yaml").write_text(text + "\nenvironment:\n  hermetic: true\n", encoding="utf-8")
+    assert main(["run", "--local", "--file", path]) == 2
+    assert "container runner" in capsys.readouterr().err

@@ -253,3 +253,18 @@ def test_non_utf8_contract_is_a_contract_error(tmp_path) -> None:
     path.write_bytes(b"project: \xff\xfe\n")
     with pytest.raises(ContractError, match="must be UTF-8 encoded"):
         load_contract(path)
+
+
+def test_hermetic_requires_isolated_network_and_container_runner() -> None:
+    errors = validate_contract(
+        _minimal(
+            determinism={"network": "allowed"},
+            environment={"hermetic": True, "runner": "local"},
+        )
+    )
+    assert 'environment.hermetic: requires determinism.network to be "isolated"' in errors
+    assert 'environment.hermetic: requires environment.runner to be "container"' in errors
+
+
+def test_hermetic_with_defaults_is_valid() -> None:
+    assert validate_contract(_minimal(environment={"hermetic": True})) == []

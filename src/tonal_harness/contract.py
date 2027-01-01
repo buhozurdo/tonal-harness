@@ -155,6 +155,20 @@ def _validate_logging(section: Any) -> list[str]:
     return errors
 
 
+def _validate_hermetic(data: dict[str, Any]) -> list[str]:
+    """``environment.hermetic: true`` needs the container runner and isolated network."""
+    environment = data.get("environment")
+    if not isinstance(environment, dict) or environment.get("hermetic") is not True:
+        return []
+    errors: list[str] = []
+    determinism = data.get("determinism")
+    if isinstance(determinism, dict) and determinism.get("network", "isolated") != "isolated":
+        errors.append('environment.hermetic: requires determinism.network to be "isolated"')
+    if environment.get("runner", "container") != "container":
+        errors.append('environment.hermetic: requires environment.runner to be "container"')
+    return errors
+
+
 def validate_contract(data: Any) -> list[str]:
     """Return a list of human-readable validation errors; an empty list means valid."""
     if not isinstance(data, dict):
@@ -178,6 +192,7 @@ def validate_contract(data: Any) -> list[str]:
         errors.extend(_validate_environment(data["environment"]))
     if "logging" in data:
         errors.extend(_validate_logging(data["logging"]))
+    errors.extend(_validate_hermetic(data))
 
     stages = data.get("stages")
     if not isinstance(stages, list) or not stages:

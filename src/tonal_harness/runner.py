@@ -132,6 +132,9 @@ def run_stages(
     """
     if runner not in RUNNERS:
         raise RunError(f"unknown runner {runner!r}")
+    hermetic = (contract.get("environment") or {}).get("hermetic") is True
+    if hermetic and runner != RUNNER_CONTAINER:
+        raise RunError("environment.hermetic requires the container runner; --local is not allowed")
     root = Path(contract_dir)
     selected = _select_stages(contract, stage_name)
 
@@ -141,7 +144,7 @@ def run_stages(
             settings = dataclasses.replace(
                 settings, as_of=DeterminismSettings.from_contract({"as_of": as_of}).as_of
             )
-        enforce = deterministic or settings.enabled
+        enforce = deterministic or settings.enabled or hermetic
         determinism_env = settings.environment() if enforce else {}
     except DeterminismError as exc:
         raise RunError(str(exc)) from exc
