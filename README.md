@@ -2,9 +2,9 @@
 
 # Tonal
 
-**A unified execution harness for Devs, DevOps, and DataOps, built around one declarative contract.**
+**Deterministic quality gates for AI and RAG systems, built around one declarative contract.**
 
-*Define your stages once in `harness.yaml`, run them on your laptop or in CI, and get a `RunHash` that identifies exactly what was run.*
+*Define your checks once in `harness.yaml`, run them on your laptop or in CI, and get a pass or fail result with a `RunHash` that identifies exactly what was run.*
 
 [![Version](https://img.shields.io/badge/version-0.2.1-blue.svg)](CHANGELOG.md) [![Python](https://img.shields.io/badge/python-3.12%2B-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) [![Status](https://img.shields.io/badge/status-alpha-orange.svg)](#project-status)
 
@@ -16,9 +16,11 @@
 
 ## Overview
 
-**Tonal** is a small orchestration layer. A `harness.yaml` file describes the stages of a project (tests, contract checks, preflight checks, RAG evaluations, quality gates), and `tonal` runs them in order, either on the host (`--local`) or inside digest-pinned containers.
+**Tonal** runs the checks that decide whether a change to an AI or RAG system is good enough to merge. A `harness.yaml` file describes the stages (preflight checks, RAG evaluations, quality gates, contract checks, tests), and `tonal` runs them in order, either on the host (`--local`) or inside digest-pinned containers.
 
-Tonal does not replace tools such as pytest, dbt, Terraform or Kubernetes. It runs them, checks their results, and records each run.
+The RAG evaluation scores answers that your pipeline has already produced. Tonal does not call your RAG system or agent by itself: to evaluate a live pipeline, run it as a stage command that writes its metrics, and gate on them. Evaluating agents (their inputs, tool calls and outputs) is on the [Roadmap](#roadmap), not implemented.
+
+Tonal does not replace your evaluation library or test runner. It runs them, checks their results, and records each run. Stage commands can be any program, so the same contract can also cover the rest of a project's checks.
 
 ## Project Status
 
@@ -53,19 +55,17 @@ Tonal is **alpha** (version 0.2.1). The command-line interface and the contract 
 
 ### 1. Install
 
-From a source checkout:
+From PyPI:
 
 ```powershell
-pip install .
+pip install tonal-harness
 ```
 
-For development (adds pytest):
+For development, from a source checkout (adds pytest):
 
 ```powershell
 pip install -e ".[dev]"
 ```
-
-The package will also be available from PyPI as `tonal-harness` once it is published.
 
 ### 2. Write a contract
 
@@ -177,7 +177,8 @@ Determinism settings are enforced when `determinism.enabled` is true or `--deter
 | Key | Effect |
 | :--- | :--- |
 | `runner` | `container` (default) or `local`. Overridden by `--local`. |
-| `hermetic`, `secrets` | Validated, but not applied yet. See [Roadmap](#roadmap). |
+| `hermetic` | Not in 0.2.1; available on `main`. When true, requires the container runner and `network: isolated`, rejects `--local`, and enforces the determinism environment. It covers stage `commands`: plugins still run on the host. |
+| `secrets` | Validated, but not applied yet. See [Roadmap](#roadmap). |
 
 ### `stages`
 
@@ -310,7 +311,7 @@ Install only what you use. The base install has no optional dependencies.
 Example:
 
 ```powershell
-pip install ".[rules,rag,audit]"
+pip install "tonal-harness[rules,rag,audit]"
 ```
 
 The `audit` backend `tezca` records its own timestamp, even for deterministic runs. The default `jsonl` backend omits the timestamp in deterministic runs, so identical runs write identical lines.
@@ -321,11 +322,12 @@ The `audit` backend `tezca` records its own timestamp, even for deterministic ru
 
 Planned or not yet implemented. None of these work in 0.2.1:
 
-* `environment.hermetic` and `environment.secrets` (Vault and cloud secret providers): validated, not applied.
+* Agent evaluation: running an agent against versioned cases and scoring its answers, tool calls, cost and latency. The contract has no concept of an agent yet.
+* `environment.secrets` (Vault and cloud secret providers): validated, not applied.
+* Isolation for plugins: they run on the host, even with the container runner.
 * `logging.sanitizer`: accepted, not applied. Log sanitization is not implemented.
 * `stage.profile`: accepted as a label only.
 * Freezing the clock inside the process (today Tonal only exports `HARNESS_AS_OF`).
-* Backfill support for DataOps pipelines.
 * Network isolation for the local runner.
 * Recording rule decisions in the audit trail (today it records stage outcomes, the RunHash, the runner and the exit code).
 * Verifying that runs with the same RunHash produce the same outputs.
