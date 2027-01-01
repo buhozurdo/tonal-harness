@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The README and the package description now present Tonal as quality gates for AI and RAG systems, deterministic by default. Agent evaluation is listed in the roadmap as not implemented, and DataOps backfill is no longer planned.
+- The README documents installation from PyPI and what `environment.hermetic` enforces.
+
 ## [0.2.1] - 2026-12-29
 
 ### Changed

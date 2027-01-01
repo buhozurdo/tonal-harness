@@ -5,14 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tonal-harness"
 version = "0.2.1"
-description = "A unified, hermetic, fully deterministic execution harness for Devs, DevOps, and DataOps."
+description = "Quality gates for AI and RAG systems, deterministic by default and driven by one declarative contract."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.12"
 authors = [
     { name = "Búho Zurdo" },
 ]
-keywords = ["harness", "determinism", "ci-cd", "devops", "dataops", "rag"]
+keywords = ["harness", "determinism", "ci-cd", "quality-gates", "rag", "llm-evaluation"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
