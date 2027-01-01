@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tonal-harness"
 version = "0.2.1"
-description = "Deterministic quality gates for AI and RAG systems, driven by one declarative contract."
+description = "Quality gates for AI and RAG systems, deterministic by default and driven by one declarative contract."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.12"

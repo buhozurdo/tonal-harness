@@ -2,7 +2,7 @@
 
 # Tonal
 
-**Deterministic quality gates for AI and RAG systems, built around one declarative contract.**
+**Quality gates for AI and RAG systems, deterministic by default and built around one declarative contract.**
 
 *Define your checks once in `harness.yaml`, run them on your laptop or in CI, and get a pass or fail result with a `RunHash` that identifies exactly what was run.*
 
@@ -18,7 +18,7 @@
 
 **Tonal** runs the checks that decide whether a change to an AI or RAG system is good enough to merge. A `harness.yaml` file describes the stages (preflight checks, RAG evaluations, quality gates, contract checks, tests), and `tonal` runs them in order, either on the host (`--local`) or inside digest-pinned containers.
 
-The RAG evaluation scores answers that your pipeline has already produced. Tonal does not call your RAG system or agent by itself: to evaluate a live pipeline, run it as a stage command that writes its metrics, and gate on them. Evaluating agents (their inputs, tool calls and outputs) is on the [Roadmap](#roadmap), not implemented.
+The RAG evaluation scores answers that your pipeline has already produced. Tonal does not call your RAG system or agent by itself: to evaluate a live pipeline, run it as a stage command that writes its metrics, and gate on them. The built-in scorer is deterministic; a judge that you provide may not be. Evaluating agents (their inputs, tool calls and outputs) is on the [Roadmap](#roadmap), not implemented.
 
 Tonal does not replace your evaluation library or test runner. It runs them, checks their results, and records each run. Stage commands can be any program, so the same contract can also cover the rest of a project's checks.
 
